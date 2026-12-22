@@ -7,6 +7,7 @@ A local Discord voice bot with a platform-neutral core. It uses ChatGPT-account-
 - `/join`, `/leave`, `/mute`, and `/status` control one Discord voice session. Starting a session authorizes the non-bot members present in the caller's voice channel; leaving ends that grant. `/mute` toggles voice processing for the session.
 - Incoming Discord audio is decoded and attributed to Discord user IDs/names when the voice gateway supplies the mapping.
 - whisper.cpp transcribes each turn locally. Read-only questions run in Codex's read-only sandbox. Clear edit requests run in Codex CLI with automatic workspace-write access to `PROJECT_ROOT`.
+- Spoken and typed routing uses a conservative intent check; clear file-change instructions go to workspace-write, while questions and ambiguous requests stay read-only. Codex receives an allowlisted environment without the Discord bot token or API keys.
 - Replies are spoken with Piper and posted to the Discord text channel as soon as Codex returns, so text does not wait for speech synthesis. `!ask` replies are posted as text too.
 - `!ask <text>` provides a text input path in a server text channel.
 - The Discord adapter implements the platform side; the core interfaces allow a later Teams adapter without adding platform logic to the router.
@@ -19,7 +20,7 @@ A local Discord voice bot with a platform-neutral core. It uses ChatGPT-account-
 4. On this workstation, whisper.cpp's Windows CPU binary and the smaller `ggml-tiny.en.bin` English model are installed in the ignored `.local-tools/whisper` directory for faster local transcription. The tiny model may transcribe less accurately than base. Set `WHISPER_CLI` and `WHISPER_MODEL` to those local files.
 5. On this workstation, Piper and the `en_US-lessac-medium` voice model are installed in ignored `.local-tools` folders. Set `PIPER_CLI` and `PIPER_MODEL` to those local files.
 6. Copy `.env.example` to `.env`, then set the Discord values, absolute `PROJECT_ROOT`, and local Whisper/Piper paths.
-7. Run `npm install`, then `npm run dev`.
+7. Run `npm install`, then `npm run dev`. Run `npm test` for the local routing and process-configuration checks, and `npm run build` for TypeScript validation.
 8. Join a Discord voice channel and run `/join`. Ask a question for a spoken answer, or clearly ask for a project edit; edits run automatically within the selected project, then the bot posts and speaks a summary. Run `/leave` to stop the session.
 
 The bot runs locally on the host PC and is offline while that PC is off. Codex CLI usage consumes the account's plan allowance; this avoids separate API billing but does not mean unlimited usage. whisper.cpp and Piper run locally and may require significant CPU and disk space.

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node scripts/voice-supervisor.mjs",
     "start": "node scripts/voice-supervisor.mjs",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",

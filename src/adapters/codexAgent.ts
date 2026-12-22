@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { buildCodexArgs, buildCodexEnv } from "./codexProcess.js";
 import type { AssistantPort, IncomingTurn, ProjectRunner, Reply } from "../core/types.js";
 
 export class CodexAgent implements AssistantPort, ProjectRunner {
   private readonly root: string;
   private readonly executable: string;
-  constructor(projectRoot: string) {
+  constructor(projectRoot: string, private readonly spawnProcess: typeof spawn = spawn) {
     if (!isAbsolute(projectRoot)) throw new Error("PROJECT_ROOT must be an absolute path");
     this.root = resolve(projectRoot);
     this.executable = resolveCodexExecutable();
@@ -18,11 +19,8 @@ export class CodexAgent implements AssistantPort, ProjectRunner {
       return this.run(`Make this requested code change in this project: ${prompt}. Work only inside the project directory. Do not deploy, publish, or contact anyone. Return a concise summary of at most two short sentences and changed relative file paths.`, true);
   }
   private async run(prompt: string, write: boolean): Promise<Reply> {
-    const args = ["exec", "--sandbox", write ? "workspace-write" : "read-only"];
-    if (write) args.push("--ask-for-approval", "never");
-    args.push("-");
     const output = await new Promise<string>((resolveText, reject) => {
-        const child = spawn(this.executable, args, { cwd: this.root, windowsHide: true, env: { ...process.env, OPENAI_API_KEY: "" }, stdio: ["pipe", "pipe", "pipe"] });
+        const child = this.spawnProcess(this.executable, buildCodexArgs(write), { cwd: this.root, windowsHide: true, env: buildCodexEnv(process.env), stdio: ["pipe", "pipe", "pipe"] });
       let out = "", err = "";
       child.stdout.setEncoding("utf8").on("data", chunk => out += chunk);
       child.stderr.setEncoding("utf8").on("data", chunk => err += chunk);
