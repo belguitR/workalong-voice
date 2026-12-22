@@ -11,6 +11,8 @@ Piper remains the default. Kokoro-ONNX ran locally on Windows CPU, but the one-s
 
 This is one punctuation-and-code sample on an Intel i5-11400H with 16 GB RAM. RTF is synthesis time divided by generated audio duration; below 1.0 means generation finished faster than playback. This benchmark measures synthesis, not Codex response time, Discord network/playback delay, or perceived voice quality.
 
+A separate Piper raw-output timing probe on this PC produced the first audio chunk in 1.11 seconds and finished a short two-sentence reply in 1.24 seconds. The sample was about 5.1 seconds long. Streaming would have saved roughly 0.14 seconds after the first chunk in that run; Piper process and model startup dominated. This is a single local probe, not a guaranteed latency bound.
+
 The sample sentence contains a source path, function call, slash commands, and a timeout value. The local sample files are ignored under `.local-tools/kokoro/` and are not committed:
 
 - `kokoro-sample.wav`
