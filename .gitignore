@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+.voice-profile/
+.local-tools/
+.codebase-memory/
+*.log
