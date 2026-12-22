@@ -17,3 +17,11 @@ test("replaces invalid surrogate input before Piper", () => {
   assert.equal(result.replacedSurrogates, 1);
   assert.equal(result.text, "hello team");
 });
+
+test("keeps words, numbers, times and links understandable", () => {
+  const spoken = (text: string) => sanitizeForSpeech(text).text;
+  assert.equal(spoken("Use read/write and/or both."), "Use read or write and or or both.");
+  assert.equal(spoken("It took 1,200 ms at 10:30, 95% done."), "It took 1,200 ms at 10:30, 95 percent done.");
+  assert.equal(spoken("See https://example.com/a/b for more."), "See the link for more.");
+  assert.equal(spoken("Open C:\\work\\app\\main.ts now."), "Open the source file now.");
+});

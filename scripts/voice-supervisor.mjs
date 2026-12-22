@@ -3,7 +3,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const tsxCli = fileURLToPath(new URL("../node_modules/tsx/dist/cli.mjs", import.meta.url));
 let stopping = false;
 let child;
 let restartDelayMs = 1000;
@@ -12,7 +11,8 @@ const stopSignal = new AbortController();
 process.once("SIGINT", () => {
   stopping = true;
   stopSignal.abort();
-  child?.kill("SIGINT");
+  // Ctrl+C reaches the agent too; give it time to close its helper programs.
+  setTimeout(() => child?.kill("SIGINT"), 2000).unref();
 });
 process.once("SIGTERM", () => {
   stopping = true;
@@ -24,7 +24,7 @@ for (;;) {
   if (stopping) break;
   const startedAt = Date.now();
   console.info("[supervisor] starting Discord voice agent");
-  child = spawn(process.execPath, [tsxCli, "src/main.ts"], {
+  child = spawn(process.execPath, ["--import", "tsx", "src/main.ts"], {
     cwd: root,
     stdio: "inherit",
     windowsHide: true,

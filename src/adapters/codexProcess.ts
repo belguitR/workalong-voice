@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 // Codex can run shell commands and read its own environment, so it only gets the
 // variables it needs to start, find its login, and reach the network.
 const ALLOWED_ENV = new Set([
@@ -23,9 +27,36 @@ export function buildCodexEnv(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(source).filter(([name, value]) => value !== undefined && ALLOWED_ENV.has(name.toUpperCase())));
 }
 
-export function buildCodexArgs(write: boolean): string[] {
-  // --ask-for-approval is a top-level option; codex rejects it after "exec".
-  return write
-    ? ["--ask-for-approval", "never", "exec", "--sandbox", "workspace-write", "-"]
-    : ["exec", "--sandbox", "read-only", "-"];
+export const READ_PROFILE = "voice-read";
+export const EDIT_PROFILE = "voice-edit";
+
+// The user's own Codex setup can include tools that control the PC or browser, and
+// the file sandbox does not cover those, so nobody in a call may reach them.
+export function buildCodexArgs(root: string, mcpServers = findMcpServers(root), secretFiles = findSecretFiles(root)): string[] {
+  const args = ["app-server"];
+  for (const feature of ["plugins", "apps", "hooks"]) args.push("--disable", feature);
+  for (const name of mcpServers) args.push("-c", `mcp_servers.${name}={command="disabled",enabled=false}`);
+  // Exact file names only: Codex takes many seconds to start when it must search for a pattern.
+  const denied = secretFiles.map(file => `${JSON.stringify(file)}="deny"`).join(",");
+  const files = denied ? `,filesystem={":workspace_roots"={${denied}}}` : "";
+  args.push("-c", `default_permissions="${READ_PROFILE}"`);
+  args.push("-c", `permissions={${READ_PROFILE}={extends=":read-only"${files}},${EDIT_PROFILE}={extends=":workspace"${files}}}`);
+  return args;
+}
+
+export function findSecretFiles(root: string): string[] {
+  try {
+    return readdirSync(root).filter(name => /^\.env(\..+)?$/i.test(name) && !/\.(example|sample|template)$/i.test(name));
+  } catch { return []; }
+}
+
+export function findMcpServers(root: string): string[] {
+  const names = new Set<string>();
+  for (const directory of [process.env.CODEX_HOME || join(homedir(), ".codex"), join(root, ".codex")]) {
+    try {
+      const config = readFileSync(join(directory, "config.toml"), "utf8");
+      for (const match of config.matchAll(/^\s*\[mcp_servers\.("[^"]+"|[\w-]+)/gm)) names.add(match[1]);
+    } catch { /* No config there. */ }
+  }
+  return [...names];
 }

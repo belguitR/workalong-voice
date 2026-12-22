@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TurnRouter } from "./router.js";
 
-async function route(text: string): Promise<string> {
+async function route(text: string, approved = true): Promise<string> {
   const reply = (name: string) => ({ text: name, speechText: name });
   const router = new TurnRouter({ answer: async () => reply("read-only") }, { edit: async () => reply("edit") });
-  return (await router.answer({ speaker: { id: "1", displayName: "Sam" }, text, sessionId: "s" })).text;
+  return (await router.answer({ speaker: { id: "1", displayName: "Sam" }, text, sessionId: "s", approveEdit: async () => approved })).text;
 }
 
 const edits = [
@@ -50,3 +50,7 @@ const readOnly = [
 
 for (const text of edits) test(`edit: ${text}`, async () => assert.equal(await route(text), "edit"));
 for (const text of readOnly) test(`read-only: ${text || "(empty)"}`, async () => assert.equal(await route(text), "read-only"));
+
+test("an edit that is not approved never reaches the project", async () => {
+  assert.match(await route("Fix the login bug", false), /wasn't approved/);
+});

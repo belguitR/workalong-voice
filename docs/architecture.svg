@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 580" role="img" aria-labelledby="t d" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+<title id="t">Workalong Voice architecture</title>
+<desc id="d">Speech goes from Discord to the bot on the local PC, through Whisper, the conversation manager, the router and Codex, then back as speech through Piper and Discord.</desc>
+<defs>
+<marker id="in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1d5fa8"/></marker>
+<marker id="out" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#b4540a"/></marker>
+<marker id="both" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#52606d"/></marker>
+</defs>
+<rect width="1120" height="580" fill="#fff"/>
+<g fill="#f3f5f7" stroke="#cbd2d9"><rect x="8" y="8" width="234" height="504"/><rect x="330" y="8" width="570" height="504"/><rect x="966" y="8" width="146" height="504"/></g>
+<g font-weight="700" font-size="17"><text x="24" y="38">Discord servers</text><text x="346" y="38">Local PC</text><text x="982" y="38">OpenAI</text></g>
+<g fill="#fff" stroke="#52606d" stroke-width="1.5"><rect x="28" y="96" width="194" height="78"/><rect x="28" y="256" width="194" height="60"/><rect x="28" y="410" width="194" height="60"/><rect x="350" y="70" width="112" height="420"/><rect x="528" y="82" width="150" height="60"/><rect x="528" y="216" width="150" height="66"/><rect x="528" y="356" width="150" height="60"/><rect x="738" y="216" width="144" height="66"/><rect x="738" y="346" width="144" height="60"/><rect x="738" y="442" width="144" height="48"/><rect x="980" y="346" width="118" height="60"/></g>
+<g text-anchor="middle"><g font-weight="600"><text x="125" y="130">Voice server</text><text x="125" y="283">Gateway</text><text x="125" y="437">Text chat</text><text x="406" y="270">Discord</text><text x="406" y="288">adapter</text><text x="603" y="108">Whisper</text><text x="603" y="244">Conversation</text><text x="603" y="382">Piper</text><text x="810" y="244">Router</text><text x="810" y="372">Codex</text><text x="810" y="471">Project files</text><text x="1039" y="372">AI model</text></g>
+<g font-size="13"><text x="125" y="150">live audio</text><text x="125" y="302">commands and events</text><text x="125" y="456">written replies, buttons</text><text x="603" y="127">speech to text</text><text x="603" y="264">is it for the bot?</text><text x="603" y="401">text to speech</text><text x="810" y="264">question or change?</text><text x="810" y="391">finds the answer</text><text x="1039" y="391">writes it</text></g></g>
+<g fill="none" stroke="#1d5fa8" stroke-width="2.5"><path marker-end="url(#in)" d="M222 118H348"/><path marker-end="url(#in)" d="M462 112H526"/><path marker-end="url(#in)" d="M603 142V214"/><path marker-end="url(#in)" d="M678 236H736"/><path marker-end="url(#in)" d="M820 282V344"/><path marker-end="url(#in)" d="M882 364H978"/></g>
+<g fill="none" stroke="#b4540a" stroke-width="2.5"><path marker-end="url(#out)" d="M980 390H884"/><path marker-end="url(#out)" d="M738 366H708V264H680"/><path marker-end="url(#out)" d="M603 282V354"/><path marker-end="url(#out)" d="M528 386H464"/><path marker-end="url(#out)" d="M350 154H224"/><path marker-end="url(#out)" d="M350 440H224"/></g>
+<g fill="none" stroke="#52606d" stroke-width="1.5"><path marker-start="url(#both)" marker-end="url(#both)" d="M224 286H348"/><path marker-start="url(#both)" marker-end="url(#both)" d="M810 408V440"/></g>
+<g font-size="13" text-anchor="middle"><text x="286" y="109">speech</text><text x="286" y="173">spoken reply</text><text x="286" y="277">control</text><text x="286" y="431">text</text><text x="494" y="103">sound</text><text x="494" y="377">sound</text><text x="933" y="355">request</text><text x="933" y="409">answer</text></g>
+<g font-size="13"><text x="612" y="183">text</text><text x="828" y="318">request</text><text x="594" y="324" text-anchor="end">sentence</text><text x="715" y="322">answer</text></g>
+<g stroke-width="3"><path stroke="#1d5fa8" d="M24 546H58"/><path stroke="#b4540a" d="M264 546H298"/><path stroke="#52606d" stroke-width="2" d="M514 546H548"/></g>
+<text x="68" y="551">Request going in</text><text x="308" y="551">Answer coming back</text><text x="558" y="551">Two-way control and file access</text>
+</svg>

@@ -1,11 +1,15 @@
-﻿# Integration tests
+# What the tests cover
 
-Integration tests check whether connected parts of an application work together. For example, a test might send a request through a router and verify that the right service handles it, or launch a process adapter and inspect the arguments and environment it receives.
+Run the suite with `npm test`. The tests use small stand-ins for the outside programs, so they need no Discord token, Codex login or models.
 
-This project currently has automated tests for the boundaries between its core and local adapters:
+| Area | Tests | What they check |
+| --- | --- | --- |
+| Being spoken to | `src/core/attention.test.ts` | Recognising the bot's name, follow-ups, and speech meant for other people. |
+| Conversation | `src/core/conversation.test.ts` | One answer at a time, interruptions, replaced requests, approvals and spoken order. |
+| Routing | `src/core/router.test.ts` | Questions stay read-only, and clear change requests need approval. |
+| Codex | `src/adapters/codexAgent.test.ts`, `codexActions.test.ts` | Permissions, hidden secrets, time limits, streamed answers and readable action logs. |
+| Approval | `src/adapters/editApproval.test.ts` | Only the bot's owner can approve, and requests expire. |
+| Whisper | `src/adapters/localWhisper.test.ts` | Noise and invented words are not treated as speech. |
+| Piper | `src/adapters/piperTts.test.ts` | Text is turned into natural spoken words. |
 
-- `src/core/router.test.ts` checks that user requests are routed to the read-only answer path or the edit path.
-- `src/adapters/codexAgent.test.ts` checks Codex command arguments, output parsing, and environment allowlisting. It uses a fake child process, so it does not launch Codex CLI.
-- `src/adapters/piperTts.test.ts` checks how text is cleaned before speech synthesis. It does not launch Piper.
-
-Run the suite with `npm test`. These tests verify routing and adapter behavior locally; they do not exercise a live Discord session, Whisper transcription, Codex CLI, or Piper end to end.
+They do not cover a live Discord call, or the real Whisper, Codex and Piper programs working together. Check those by hand with `/join`.

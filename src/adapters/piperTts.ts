@@ -1,27 +1,66 @@
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import type { SpeechPort } from "../core/types.js";
 
+const TIMEOUT_MS = 20_000;
+type Waiter = { resolve: (wavPath: string) => void; reject: (error: Error) => void };
+type Running = { child: ChildProcessWithoutNullStreams; waiting: Waiter[] };
+
+// Keeps one Piper process running: it writes a WAV file for every line of text it
+// receives, so the voice is loaded once instead of for every sentence.
 export class PiperTts implements SpeechPort {
+  private running: Running | undefined;
   constructor(private readonly executable: string, private readonly model: string) {}
+
+  async start() { await this.synthesize("Ready."); }
+
+  stop() { this.running?.child.kill(); }
+
   async synthesize(text: string): Promise<Buffer> {
     const safeText = sanitizeForSpeech(text);
     if (safeText.replacedSurrogates > 0) {
       console.warn(`[tts] Replaced ${safeText.replacedSurrogates} invalid Unicode surrogate(s) before Piper.`);
     }
-    const dir = await mkdtemp(join(tmpdir(), "voice-cowork-piper-"));
-    const wavPath = join(dir, "reply.wav");
+    const running = this.running ??= this.launch();
+    let timer: NodeJS.Timeout | undefined;
     try {
-      await new Promise<void>((resolveDone, reject) => {
-        const child = spawn(this.executable, ["--model", this.model, "--output_file", wavPath], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
-        let err = ""; child.stderr.setEncoding("utf8").on("data", chunk => err += chunk);
-        child.on("error", reject); child.on("close", code => code === 0 ? resolveDone() : reject(new Error(err || `Piper exited ${code}`)));
-        child.stdin.end(safeText.text);
+      const wavPath = await new Promise<string>((resolve, reject) => {
+        timer = setTimeout(() => { reject(new Error("Piper took too long")); running.child.kill(); }, TIMEOUT_MS);
+        running.waiting.push({ resolve, reject });
+        running.child.stdin.write(`${safeText.text}\n`);
       });
-      return wavToDiscordPcm(await readFile(wavPath));
-    } finally { await rm(dir, { recursive: true, force: true }); }
+      const wav = await readFile(wavPath);
+      void rm(wavPath, { force: true }).catch(() => undefined);
+      return wavToDiscordPcm(wav);
+    } finally { clearTimeout(timer); }
+  }
+
+  private launch(): Running {
+    const directory = mkdtempSync(join(tmpdir(), "workalong-piper-"));
+    const child = spawn(this.executable, ["--model", this.model, "--output-dir", directory], { windowsHide: true, env: { ...process.env, PYTHONUTF8: "1" } });
+    const running: Running = { child, waiting: [] };
+    let lastError = "";
+    child.stdout.resume();
+    createInterface({ input: child.stderr }).on("line", line => {
+      const written = /Wrote (.+\.wav)\s*$/.exec(line);
+      if (written) running.waiting.shift()?.resolve(written[1]);
+      else if (line.trim()) lastError = line.trim();
+    });
+    const failed = (error: Error) => {
+      if (this.running === running) this.running = undefined;
+      for (const waiter of running.waiting.splice(0)) waiter.reject(error);
+    };
+    const cleanUp = () => { try { rmSync(directory, { recursive: true, force: true }); } catch { /* Only temporary audio. */ } };
+    child.stdin.on("error", failed);
+    child.once("error", failed);
+    child.once("close", code => { failed(new Error(lastError || `Piper exited ${code}`)); cleanUp(); process.off("exit", onExit); });
+    const onExit = () => { child.kill(); cleanUp(); };
+    process.once("exit", onExit);
+    return running;
   }
 }
 
@@ -45,20 +84,23 @@ export function sanitizeForSpeech(text: string): { text: string; replacedSurroga
     .replace(/^\s{0,3}#{1,6}\s*/gm, "")
     .replace(/^\s*[-*+]\s+/gm, "")
     .replace(/\*{1,3}([^*]+)\*{1,3}/g, "$1")
+    .replace(/\bhttps?:\/\/\S+/gi, "the link")
     .replace(/\/(join|leave|mute|status)\b/gi, "$1 command")
-    .replace(/\b(?:[\w.-]+[\\/])+[\w.-]+\b/g, "the source file")
+    .replace(/(?:\b[a-z]:)?[\\/]?(?:[\w.-]+[\\/])+[\w-]*\.[a-z]\w{0,4}\b|(?:\b[a-z]:)?(?:[\w.-]+[\\/]){2,}[\w.-]+\b/gi, "the source file")
     .replace(/[\\/]/g, " or ")
     .replace(/[(){}\[\]]/g, " ")
-    .replace(/\s*,\s*/g, ", ")
+    .replace(/\s*,(?!\d)\s*/g, ", ")
     .replace(/\s*;\s*/g, ". ")
-    .replace(/\s*:\s*/g, ". ")
+    .replace(/\s*:(?!\d)\s*/g, ". ")
     .replace(/\s*[|]\s*/g, ", ")
     .replace(/\s*&\s*/g, " and ")
     .replace(/\s*\+\s*/g, " plus ")
+    .replace(/(\d)\s*%/g, "$1 percent")
     .replace(/[<>=$%^~]/g, " ")
     .replace(/[\r\n]+/g, " ")
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
     .replace(/\s+([,.!?])/g, "$1")
+    .replace(/([.!?])(?:\s*\.)+/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
   return { text: safeText || "I couldn't make a spoken reply.", replacedSurrogates };
