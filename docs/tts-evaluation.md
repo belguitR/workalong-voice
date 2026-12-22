@@ -26,10 +26,31 @@ The sample sentence contains a source path, function call, slash commands, and a
 
 A better acoustic model does not automatically make source code pleasant to hear. Keep separate display text and speech text: render symbols into plain words, speak concise explanations instead of code blocks, and keep the exact code or path in Discord text. Test actual samples with the user before claiming that one voice is more natural.
 
+## Kyutai Pocket TTS check
+
+### Comparison line
+
+`Hi team, I found the issue in src/adapters/voice.ts. Please call updateStatus(userId, channelId) before reply; then use /join or /leave. The timeout is 600 ms.`
+
+### Feasibility and blocker
+
+- This workstation is Windows with Python 3.11, an Intel i5-11400H (6 cores / 12 threads), 16 GB RAM, and about 2.3 GB free RAM at the time of this check.
+- Kyutai's current package supports Python 3.10–3.14 and requires PyTorch 2.5+. Its docs say Windows uses CPU-only PyTorch by default. It describes Pocket TTS as CPU-oriented and streaming-capable, with an upstream first-chunk latency claim around 200 ms; that is not measured on this PC.
+- The model download could not be performed: Kyutai's Hugging Face model is gated and returned HTTP 401 `GatedRepo` without an authenticated, accepted account. No Pocket TTS runtime or model was installed, and no synthesis, first-audio latency, RTF, or local sample was produced. Do not infer this PC's performance from upstream hardware benchmarks.
+- The model card lists CC BY 4.0 for the weights. Voice assets have their own source-specific licenses; the official voice repository lists Alba MacKenna's default English voice as CC BY 4.0, while other folders include CC0, CC BY, and some non-commercial material. Preserve attribution and choose a voice only after checking its source entry.
+- Streaming is plausible in the Python package, but this project's `SpeechPort` currently returns a complete `Buffer` and Discord starts playback only after `synthesize()` finishes. Getting Pocket TTS's first chunk to Discord would require a persistent in-memory Python worker and a chunked/streaming speech interface; a per-request Python process would discard most of the warm-model and first-chunk advantage.
+
+### Recommendation
+
+Pocket TTS is not benchmarked or ready to switch to. The immediate blocker is gated model access; after access is available, the next check should measure first chunk and full-utterance RTF on this machine, then compare a user-played sample. Keep Piper as the current runtime engine until that check is complete.
+
 ## Online references
 
 - [Kokoro 82M model card](https://huggingface.co/hexgrad/Kokoro-82M)
 - [Kokoro-ONNX project and license](https://github.com/thewh1teagle/kokoro-onnx)
 - [Kokoro-ONNX model release files](https://github.com/thewh1teagle/kokoro-onnx/releases)
+- [Kyutai Pocket TTS model card and installation notes](https://huggingface.co/kyutai/pocket-tts)
+- [Kyutai voice repository and per-source license notes](https://huggingface.co/kyutai/tts-voices)
+- [Kyutai Pocket TTS source repository and MIT code license](https://github.com/kyutai-labs/pocket-tts)
 - [F5-TTS project and model license](https://github.com/SWivid/F5-TTS)
 - [openWakeWord project, platform notes, and model license](https://github.com/dscripka/openWakeWord)

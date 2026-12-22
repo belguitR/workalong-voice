@@ -13,10 +13,10 @@ export class CodexAgent implements AssistantPort, ProjectRunner {
     this.executable = resolveCodexExecutable();
   }
   answer(turn: IncomingTurn): Promise<Reply> {
-      return this.run(`Answer ${turn.speaker.displayName}'s question in at most two short sentences, suitable for speaking aloud. Do not edit files. Question: ${turn.text}`, false);
+      return this.run(`Answer ${turn.speaker.displayName}'s question. Do not edit files. Return exactly two sections using these literal markers:\n[[TEXT]]\nA clear answer of at most two short sentences for Discord text.\n[[SPEECH]]\nA natural spoken version of the answer, at most two short sentences. Do not read code, file paths, punctuation, or symbols aloud; describe technical details in ordinary words.\nQuestion: ${turn.text}`, false);
   }
   edit(prompt: string): Promise<Reply> {
-      return this.run(`Make this requested code change in this project: ${prompt}. Work only inside the project directory. Do not deploy, publish, or contact anyone. Return a concise summary of at most two short sentences and changed relative file paths.`, true);
+      return this.run(`Make this requested code change in this project: ${prompt}. Work only inside the project directory. Do not deploy, publish, or contact anyone. Return exactly two sections using these literal markers:\n[[TEXT]]\nA concise Discord summary of at most two short sentences, followed by changed relative file paths.\n[[SPEECH]]\nA natural spoken summary of at most two short sentences. Do not read code, file paths, punctuation, or symbols aloud; describe the change in ordinary words.`, true);
   }
   private async run(prompt: string, write: boolean): Promise<Reply> {
     const output = await new Promise<string>((resolveText, reject) => {
@@ -32,8 +32,21 @@ export class CodexAgent implements AssistantPort, ProjectRunner {
       const path = resolve(this.root, x); const rel = relative(this.root, path);
       return rel && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
     }) : undefined;
-    return { text: output || "Codex completed without a text summary.", speechText: output || "Codex completed without a text summary.", changedFiles };
+    const parsed = parseAssistantOutput(output);
+    return { text: parsed.text, speechText: parsed.speechText, changedFiles };
   }
+}
+
+export function parseAssistantOutput(output: string): Pick<Reply, "text" | "speechText"> {
+  const match = /^\[\[TEXT\]\]\s*([\s\S]*?)\s*^\[\[SPEECH\]\]\s*([\s\S]*)$/m.exec(output.trim());
+  if (!match) {
+    const fallback = output.trim() || "Codex completed without a text summary.";
+    return { text: fallback, speechText: fallback };
+  }
+  return {
+    text: match[1].trim() || "Codex completed without a text summary.",
+    speechText: match[2].trim() || match[1].trim() || "Codex completed without a text summary.",
+  };
 }
 
 function resolveCodexExecutable(): string {

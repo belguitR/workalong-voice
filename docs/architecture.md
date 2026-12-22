@@ -12,7 +12,7 @@ This is a local, Discord-first voice cowork prototype. It uses local speech reco
 | Session and turn router (`src/core/`) | Session-scoped authorized speakers and read-only versus project-edit routing. |
 | Local Whisper adapter (`src/adapters/localWhisper.ts`) | Converts received PCM audio into local text using whisper.cpp. |
 | Codex adapter (`src/adapters/codexAgent.ts`) | Runs Codex CLI in read-only mode for questions and workspace-write mode for explicit edit requests. |
-| Piper adapter (`src/adapters/piperTts.ts`) | Converts replies into Discord-compatible PCM and normalizes common text markup and symbols for speech. |
+| Piper adapter (`src/adapters/piperTts.ts`) | Converts a concise spoken reply into Discord-compatible PCM, removes common markup, and avoids reading source paths and grouping punctuation literally. |
 | Local supervisor (`scripts/voice-supervisor.mjs`) | Restarts the application process after an unexpected exit, with bounded backoff. |
 
 ## Voice turn sequence
@@ -42,13 +42,11 @@ alt read-only question
 else explicit code edit
   Router -> Codex: edit within PROJECT_ROOT workspace
 end
-Codex --> Adapter: response and optional changed-file summary
-Adapter -> Piper: normalize reply text and synthesize locally
+Codex --> Adapter: exact text + separate spoken summary
+Adapter -> Text: post exact response immediately
+Adapter -> Piper: normalize the separate spoken summary and synthesize locally
 Piper --> Adapter: PCM audio
 Adapter -> Discord: play one queued reply
-opt edit request
-  Adapter -> Text: post edit summary
-end
 Adapter -> Session: release active-turn gate
 @enduml
 ```
@@ -59,7 +57,7 @@ Adapter -> Session: release active-turn gate
 
 ## Latency notes
 
-The local tiny English Whisper model is selected for speed and may be less accurate than larger models. A turn is sequential: Discord audio capture, local transcription, Codex response, local Piper synthesis, then playback. Piper process startup/model loading and Codex response time remain noticeable. The prototype cannot promise zero lag.
+The local tiny English Whisper model is selected for speed and may be less accurate than larger models. A turn is sequential: Discord audio capture, local transcription, Codex response, local Piper synthesis, then playback. Codex returns separate exact Discord text and a short spoken summary, so paths and code are not read literally. Piper still returns a complete audio buffer before playback starts; its process startup/model loading and Codex response time remain noticeable. The prototype cannot promise zero lag.
 
 ## Local setup
 

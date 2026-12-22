@@ -8,7 +8,7 @@ A local Discord voice bot with a platform-neutral core. It uses ChatGPT-account-
 - Incoming Discord audio is decoded and attributed to Discord user IDs/names when the voice gateway supplies the mapping.
 - whisper.cpp transcribes each turn locally. Read-only questions run in Codex's read-only sandbox. Clear edit requests run in Codex CLI with automatic workspace-write access to `PROJECT_ROOT`.
 - Spoken and typed routing uses a conservative intent check; clear file-change instructions go to workspace-write, while questions and ambiguous requests stay read-only. Codex receives an allowlisted environment without the Discord bot token or API keys.
-- Replies are spoken with Piper and posted to the Discord text channel as soon as Codex returns, so text does not wait for speech synthesis. `!ask` replies are posted as text too.
+- Replies are posted to Discord as soon as Codex returns, then Piper speaks a separate short natural-language version. Exact paths and code stay in text instead of being read symbol-by-symbol. `!ask` replies are posted as text too.
 - `!ask <text>` provides a text input path in a server text channel.
 - The Discord adapter implements the platform side; the core interfaces allow a later Teams adapter without adding platform logic to the router.
 
@@ -33,7 +33,7 @@ The bot runs locally on the host PC and is offline while that PC is off. Codex C
 - The bot authorizes members present when `/join` starts; members who arrive later are not authorized until the session is restarted.
 - Codex runs only in the selected workspace-write sandbox for edit requests. Do not point `PROJECT_ROOT` at a directory containing unrelated or sensitive files.
 - Voice is half-duplex per server: one speaker turn is handled at a time, and new speech is ignored while transcription, Codex, Piper, or playback is busy. A capture timeout releases stuck turns, and playback is capped. This prevents overlapping replies and bot self-capture, but does not provide zero-latency or simultaneous multi-speaker conversation.
-- Piper input now removes common Markdown and says separators and grouping symbols aloud. Technical paths, punctuation, and abbreviations can still sound imperfect; the Discord text remains the exact readable result.
+- Piper input removes common Markdown, turns slash commands into spoken names, hides source paths behind a short phrase, and avoids spelling grouping punctuation aloud. Spoken summaries are still subject to the model's formatting and voice quality; the Discord text remains the exact readable result. Piper still synthesizes a full response before voice playback begins.
 
 ## No API billing
 

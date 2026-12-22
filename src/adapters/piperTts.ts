@@ -25,7 +25,7 @@ export class PiperTts implements SpeechPort {
   }
 }
 
-function sanitizeForSpeech(text: string): { text: string; replacedSurrogates: number } {
+export function sanitizeForSpeech(text: string): { text: string; replacedSurrogates: number } {
   let replacedSurrogates = 0;
   let safeText = "";
   for (const character of text) {
@@ -45,23 +45,20 @@ function sanitizeForSpeech(text: string): { text: string; replacedSurrogates: nu
     .replace(/^\s{0,3}#{1,6}\s*/gm, "")
     .replace(/^\s*[-*+]\s+/gm, "")
     .replace(/\*{1,3}([^*]+)\*{1,3}/g, "$1")
-    .replace(/\//g, " slash ")
-    .replace(/\\/g, " backslash ")
-    .replace(/\(/g, ", open parenthesis, ")
-    .replace(/\)/g, ", close parenthesis, ")
-    .replace(/\{/g, ", open brace, ")
-    .replace(/\}/g, ", close brace, ")
-    .replace(/\[/g, ", open bracket, ")
-    .replace(/\]/g, ", close bracket, ")
+    .replace(/\/(join|leave|mute|status)\b/gi, "$1 command")
+    .replace(/\b(?:[\w.-]+[\\/])+[\w.-]+\b/g, "the source file")
+    .replace(/[\\/]/g, " or ")
+    .replace(/[(){}\[\]]/g, " ")
     .replace(/\s*,\s*/g, ", ")
     .replace(/\s*;\s*/g, ". ")
-    .replace(/\s*:\s*/g, ", ")
+    .replace(/\s*:\s*/g, ". ")
     .replace(/\s*[|]\s*/g, ", ")
     .replace(/\s*&\s*/g, " and ")
     .replace(/\s*\+\s*/g, " plus ")
     .replace(/[<>=$%^~]/g, " ")
     .replace(/[\r\n]+/g, " ")
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
+    .replace(/\s+([,.!?])/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
   return { text: safeText || "I couldn't make a spoken reply.", replacedSurrogates };

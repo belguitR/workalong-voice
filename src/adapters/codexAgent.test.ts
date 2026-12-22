@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
-import { CodexAgent } from "./codexAgent.js";
+import { CodexAgent, parseAssistantOutput } from "./codexAgent.js";
 import { buildCodexEnv } from "./codexProcess.js";
 
 // Records how Codex would be launched without running it.
@@ -29,6 +29,17 @@ test("questions run in the read-only sandbox", async () => {
   const { agent, calls } = fakeCodex();
   await agent.answer({ speaker: { id: "1", displayName: "Sam" }, text: "Why?", sessionId: "s" });
   assert.deepEqual(calls[0].args, ["exec", "--sandbox", "read-only", "-"]);
+});
+
+test("keeps Discord text separate from the natural spoken summary", () => {
+  assert.deepEqual(parseAssistantOutput("[[TEXT]]\nUpdated `src/voice.ts` and `join()`.\n[[SPEECH]]\nI updated the voice adapter and the join command."), {
+    text: "Updated `src/voice.ts` and `join()`.",
+    speechText: "I updated the voice adapter and the join command.",
+  });
+});
+
+test("falls back safely when Codex omits the speech markers", () => {
+  assert.deepEqual(parseAssistantOutput("A plain response."), { text: "A plain response.", speechText: "A plain response." });
 });
 
 test("the Codex process does not receive the Discord token", async () => {
