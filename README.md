@@ -7,7 +7,7 @@ A local Discord voice bot with a platform-neutral core. It uses ChatGPT-account-
 - `/join`, `/leave`, `/mute`, and `/status` control one Discord voice session. Starting a session authorizes the non-bot members present in the caller's voice channel; leaving ends that grant. `/mute` toggles voice processing for the session.
 - Incoming Discord audio is decoded and attributed to Discord user IDs/names when the voice gateway supplies the mapping.
 - whisper.cpp transcribes each turn locally. Read-only questions run in Codex's read-only sandbox. Clear edit requests run in Codex CLI with automatic workspace-write access to `PROJECT_ROOT`.
-- Replies are spoken with Piper. `!ask` replies and code-edit summaries are also posted as Discord text; read-only voice replies are currently only spoken.
+- Replies are spoken with Piper and posted to the Discord text channel as soon as Codex returns, so text does not wait for speech synthesis. `!ask` replies are posted as text too.
 - `!ask <text>` provides a text input path in a server text channel.
 - The Discord adapter implements the platform side; the core interfaces allow a later Teams adapter without adding platform logic to the router.
 
@@ -28,11 +28,11 @@ The bot runs locally on the host PC and is offline while that PC is off. Codex C
 
 - Discord voice receive is supported by `@discordjs/voice`, but its documentation warns that audio receive stability is not guaranteed.
 - The implementation has not been manually verified against a live Discord bot. A Discord application and local token configuration are still required.
-- Codex CLI runs as a background process and does not create or display a ChatGPT conversation in the ChatGPT app. Read-only voice replies are spoken; edit summaries and `!ask` replies are posted in Discord text.
+- Codex CLI runs as a background process and does not create or display a ChatGPT conversation in the ChatGPT app. Voice answers and `!ask` replies are posted in Discord text; voice answers and edit summaries are also spoken.
 - The bot authorizes members present when `/join` starts; members who arrive later are not authorized until the session is restarted.
 - Codex runs only in the selected workspace-write sandbox for edit requests. Do not point `PROJECT_ROOT` at a directory containing unrelated or sensitive files.
-- Voice is half-duplex per server: one speaker turn is handled at a time, and new speech is ignored while transcription, Codex, Piper, or playback is busy. This prevents overlapping replies and bot self-capture, but it does not provide zero-latency or simultaneous multi-speaker conversation.
-- Piper input now removes common Markdown and normalizes separators and symbols for speech. Technical paths, punctuation, and abbreviations can still sound imperfect; the Discord text remains the exact readable result where it is posted.
+- Voice is half-duplex per server: one speaker turn is handled at a time, and new speech is ignored while transcription, Codex, Piper, or playback is busy. A capture timeout releases stuck turns, and playback is capped. This prevents overlapping replies and bot self-capture, but does not provide zero-latency or simultaneous multi-speaker conversation.
+- Piper input now removes common Markdown and says separators and grouping symbols aloud. Technical paths, punctuation, and abbreviations can still sound imperfect; the Discord text remains the exact readable result.
 
 ## No API billing
 

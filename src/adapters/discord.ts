@@ -12,6 +12,7 @@ export class DiscordAdapter {
   private readonly sessions = new Map<string, Session>();
   private readonly players = new Map<string, ReturnType<typeof createAudioPlayer>>();
   private readonly outputQueues = new Map<string, Promise<void>>();
+  private readonly pendingPlayback = new Map<string, number>();
   private readonly busyGuilds = new Set<string>();
   constructor(private readonly token: string, private readonly clientId: string, private readonly assistant: AssistantPort, private readonly speech: SpeechPort, private readonly transcriber: TranscriberPort) {}
   async start() {
@@ -81,14 +82,20 @@ export class DiscordAdapter {
           released = true;
           this.busyGuilds.delete(guildId);
         };
+        const captureTimeout = setTimeout(() => {
+          console.warn(`[voice] capture timed out speaker=${member.displayName}`);
+          audio.destroy(new Error("Voice capture timed out"));
+          releaseTurn();
+        }, 30_000);
           console.info(`[voice] speech started speaker=${member.displayName}`);
           const audio = connection.receiver.subscribe(userId, { end: { behavior: EndBehaviorType.AfterSilence, duration: 600 } });
         const decoder = new prism.opus.Decoder({ rate: 48000, channels: 2, frameSize: 960 });
         const chunks: Buffer[] = [];
         decoder.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
-        audio.on("error", (error: Error) => { console.error(`[voice] audio stream error for ${member.displayName}: ${error.message}`); releaseTurn(); });
-        decoder.on("error", (error: Error) => { console.error(`[voice] Opus decoder error for ${member.displayName}: ${error.message}`); releaseTurn(); });
+        audio.on("error", (error: Error) => { clearTimeout(captureTimeout); console.error(`[voice] audio stream error for ${member.displayName}: ${error.message}`); releaseTurn(); });
+        decoder.on("error", (error: Error) => { clearTimeout(captureTimeout); console.error(`[voice] Opus decoder error for ${member.displayName}: ${error.message}`); releaseTurn(); });
         decoder.on("end", () => {
+          clearTimeout(captureTimeout);
           const stereo = Buffer.concat(chunks);
           if (!stereo.length) { releaseTurn(); return; }
           // Decode/mix Discord stereo audio to mono PCM for local whisper.cpp.
@@ -104,7 +111,8 @@ export class DiscordAdapter {
             const reply = await this.assistant.answer({ speaker, text: transcript, sessionId: session.id });
                 console.info(`[chat] assistant: ${reply.text.replace(/[\r\n]+/g, " ").slice(0, 500)}`);
               console.info(`[voice] answer ready speaker=${speaker.displayName} ms=${Date.now() - answerStartedAt}`);
-            if (EDIT_INTENT.test(transcript)) await this.sendMessage(i.channelId, `**${speaker.displayName}:** ${reply.text.slice(0, 1700)}`);
+            // Text arrives as soon as Codex returns instead of waiting for local Piper synthesis.
+            await this.sendMessage(i.channelId, `**${speaker.displayName}:** ${reply.text.slice(0, 1700)}`);
               const speechStartedAt = Date.now();
             const pcm = await this.speech.synthesize(reply.speechText.slice(0, 1200));
               console.info(`[voice] speech synthesized speaker=${speaker.displayName} ms=${Date.now() - speechStartedAt}`);
@@ -119,6 +127,7 @@ export class DiscordAdapter {
     }
     if (i.commandName === "leave") {
         this.sessions.delete(guildId);
+        this.busyGuilds.delete(guildId);
         this.players.get(guildId)?.stop(true);
         this.players.delete(guildId);
         this.outputQueues.delete(guildId);
@@ -153,6 +162,12 @@ export class DiscordAdapter {
     private playPcm(connection: ReturnType<typeof getVoiceConnection>, pcm: Buffer): Promise<void> {
       if (!connection || pcm.length === 0) return Promise.resolve();
       const guildId = connection.joinConfig.guildId;
+      const pending = this.pendingPlayback.get(guildId) ?? 0;
+      if (pending >= 1) {
+        console.warn(`[voice] dropped playback because the server output is busy guild=${guildId}`);
+        return Promise.resolve();
+      }
+      this.pendingPlayback.set(guildId, pending + 1);
       let player = this.players.get(guildId);
       if (!player) {
         player = createAudioPlayer();
@@ -178,6 +193,9 @@ export class DiscordAdapter {
       }));
       this.outputQueues.set(guildId, current);
       void current.catch(error => console.error(`[voice] playback failed: ${error instanceof Error ? error.message : String(error)}`)).finally(() => {
+        const remaining = Math.max(0, (this.pendingPlayback.get(guildId) ?? 1) - 1);
+        if (remaining === 0) this.pendingPlayback.delete(guildId);
+        else this.pendingPlayback.set(guildId, remaining);
         if (this.outputQueues.get(guildId) === current) this.outputQueues.delete(guildId);
       });
       return current;
